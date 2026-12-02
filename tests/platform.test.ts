@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { YandexPlatform } from '../src/platform/YandexPlatform';
 import { InterstitialController } from '../src/platform/InterstitialController';
-import { createPlatform, isStandaloneHost, loadYandexSdk } from '../src/platform/createPlatform';
+import { createBrowserPlatformOptions, createPlatform, isStandaloneHost, loadYandexSdk } from '../src/platform/createPlatform';
 import { WebPlatform } from '../src/platform/WebPlatform';
 import type { YandexSdk, YandexLifecycleEvent } from '../src/platform/YandexSdkTypes';
 import { PauseGate } from '../src/app/PauseGate';
@@ -158,4 +158,20 @@ it('explicit journal replay may leave a non-gameplay screen, while real pause re
  gate.set('sdk',true);await flow.transition(destination);expect(request).not.toHaveBeenCalled();
  gate.set('sdk',false);await flow.transition(destination);expect(request).toHaveBeenCalledOnce();expect(destination).toHaveBeenCalledOnce();
  expect(gate.has('startup')).toBe(true);
+});
+
+it('marked standalone package bypasses SDK on arbitrary hosts while unmarked builds stay strict', async () => {
+ const doc = document.implementation.createHTMLDocument();
+ const win = {location:{hostname:'distribution.example'}} as unknown as Window;
+ const marker = doc.createElement('meta');
+ marker.name = 'whiletrue-platform'; marker.content = 'standalone'; doc.head.append(marker);
+ const loadSdk = vi.fn(async () => { throw Error('offline'); });
+ const options = createBrowserPlatformOptions(win, doc);
+ expect((await createPlatform({...options,loadSdk})).id).toBe('web');
+ expect(loadSdk).not.toHaveBeenCalled();
+ marker.remove();
+ const strict = createBrowserPlatformOptions(win, doc);
+ expect(strict.isStandalone).toBe(false);
+ await expect(createPlatform({...strict,loadSdk})).rejects.toThrow('offline');
+ expect(loadSdk).toHaveBeenCalledOnce();
 });

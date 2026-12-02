@@ -67,12 +67,20 @@ export interface CreatePlatformOptions {
   readonly fallback: () => PlatformService;
 }
 
-export const createPlatform = async (options: CreatePlatformOptions = {
-  isStandalone: isStandaloneHost(window.location.hostname,
+/** An explicit standalone package can run on any host without contacting Yandex. */
+export const createBrowserPlatformOptions = (
+  win: Window = window, doc: Document = document,
+): CreatePlatformOptions => ({
+  isStandalone: doc.querySelector('meta[name="whiletrue-platform"][content="standalone"]') !== null
+    || isStandaloneHost(win.location.hostname,
     import.meta.env.DEV ? (import.meta.env.VITE_STANDALONE_HOSTS ?? "").split(",") : []),
-  loadSdk: () => loadYandexSdk(),
+  loadSdk: () => loadYandexSdk(win, doc),
   fallback: () => new WebPlatform(),
-}): Promise<PlatformService> => {
+});
+
+export const createPlatform = async (
+  options: CreatePlatformOptions = createBrowserPlatformOptions(),
+): Promise<PlatformService> => {
   if (options.isStandalone) return options.fallback();
   return new YandexPlatform(await options.loadSdk());
 };

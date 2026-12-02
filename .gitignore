@@ -22,3 +22,5 @@ npm-debug.log*
 .openai/
 
 .env.local
+
+dist-standalone/
